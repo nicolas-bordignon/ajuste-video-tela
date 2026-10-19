@@ -1,0 +1,53 @@
+{
+  "manifest_version": 2,
+  "name": "Ajuste de Vídeo à Tela",
+  "version": "1.0.0",
+  "description": "Em tela cheia, dá zoom no vídeo só quando o monitor é mais largo que o vídeo (ex.: ultrawide 21:9 com vídeo 16:9). Em telas 16:9 ou 16:10, mostra o vídeo inteiro.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ajuste-video-tela@nicolas.bordignon",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "icons": {
+    "48": "icons/icone.svg",
+    "96": "icons/icone.svg"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_action": {
+    "default_icon": "icons/icone.svg",
+    "default_title": "Ajuste de Vídeo à Tela: ligado (clique para desligar)"
+  },
+  "commands": {
+    "alternar": {
+      "suggested_key": {
+        "default": "Alt+Shift+Z"
+      },
+      "description": "Ligar/desligar o ajuste automático"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "ajuste.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}
