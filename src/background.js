@@ -22,3 +22,12 @@ browser.commands.onCommand.addListener(async (c) => {
   if (aba) browser.tabs.sendMessage(aba.id, "alternar-video").catch(() => {});   // vai para todos os frames
 });
 browser.storage.local.get("ligado").then(({ ligado = true }) => atualizaBotao(ligado));
+
+// retorno visual do Alt+Shift+Z (vindo do content script): "ON"/"OFF" no ícone por 1 s
+browser.runtime.onMessage.addListener(async (msg, remetente) => {
+  if (!msg || !msg.retorno || !remetente.tab) return;
+  const tabId = remetente.tab.id;
+  await browser.browserAction.setBadgeBackgroundColor({ color: msg.retorno === "ON" ? "#66B285" : "#7F848E", tabId });
+  await browser.browserAction.setBadgeText({ text: msg.retorno, tabId });
+  setTimeout(() => browser.browserAction.setBadgeText({ text: null, tabId }).catch(() => {}), 1000);
+});

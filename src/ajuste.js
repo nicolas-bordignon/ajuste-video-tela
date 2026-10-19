@@ -94,10 +94,24 @@
 
   browser.storage.local.get("ligado").then(({ ligado: l = true }) => { ligado = l; agenda(); });
   browser.storage.onChanged.addListener((m) => { if ("ligado" in m) { ligado = m.ligado.newValue; agenda(); } });
-  // Alt+Shift+Z (via background): alterna o preenchimento do vídeo em tela cheia nesta página
-  browser.runtime.onMessage.addListener((msg) => {
-    if (msg !== "alternar-video" || !telaCheia()) return;
+  // Alt+Shift+Z alterna o preenchimento do vídeo em tela cheia nesta página. Em tela cheia, Netflix/YouTube
+  // capturam as teclas e o atalho de extensão do Firefox não dispara: por isso a tecla é tratada aqui, na fase
+  // de captura (o script roda em document_start, antes dos scripts do site). O comando do Firefox continua
+  // valendo fora desses casos; a janela de 400 ms evita alternar duas vezes se os dois chegarem.
+  let ultimaAlternancia = 0;
+  function alternaVideo() {
+    if (!telaCheia() || Date.now() - ultimaAlternancia < 400) return;
+    ultimaAlternancia = Date.now();
     forcado = !atual;           // se está preenchido, desliga; se não, liga
     aplica();
-  });
+    browser.runtime.sendMessage({ retorno: atual ? "ON" : "OFF" }).catch(() => {});
+  }
+  window.addEventListener("keydown", (e) => {
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === "KeyZ" && telaCheia()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      alternaVideo();
+    }
+  }, true);
+  browser.runtime.onMessage.addListener((msg) => { if (msg === "alternar-video") alternaVideo(); });
 })();
