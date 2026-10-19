@@ -1,13 +1,22 @@
-// Ajuste de Vídeo à Tela — em tela cheia, compara a proporção do monitor com a do vídeo:
-//   monitor mais largo que o vídeo (ex.: 21:9 × 16:9) → zoom até preencher a largura (corta em cima/embaixo,
-//   onde filmes já costumam ter faixas pretas embutidas);
-//   monitor igual ou mais estreito (16:9, 16:10)      → vídeo inteiro, sem mexer.
+// Ajuste de Vídeo à Tela — em tela cheia, se a tela é mais larga que o vídeo (ex.: ultrawide 21:9 × vídeo
+// 16:9), dá zoom até preencher a largura (corta em cima/embaixo). Tela igual ou mais estreita (16:9, 16:10):
+// nunca mexe.
+//   Automático só nos SITES DE FILMES (filmes "cinema" já têm faixas pretas embutidas, então o corte cai no
+//   preto). Nos outros sites (YouTube…), só sob demanda: Alt+Shift+Z liga/desliga no vídeo atual (também
+//   desliga num filme). Ao sair da tela cheia volta ao padrão. O botão da extensão liga/desliga o automático.
+// O zoom vai numa folha de estilo própria (com !important) sobre um atributo no <video>: o site (ex.: YouTube)
+// reescreve o style do vídeo o tempo todo, e mexer nele fazia o vídeo piscar.
 // Desfaz ao sair da tela cheia. Liga/desliga pelo botão da extensão ou Alt+Shift+Z.
 (() => {
   const TOLERANCIA = 1.02;       // ignora diferenças pequenas (ex.: 16:9 × 1,79)
   const MARCA = "data-ajuste-video-tela";
-  let ligado = true;
-  let observador = null;
+  const ESTILO_ID = "ajuste-video-tela-estilo";
+  const SITES_FILMES = /(^|\.)(netflix\.com|primevideo\.com|disneyplus\.com|max\.com|hbomax\.com|tv\.apple\.com|paramountplus\.com|globoplay\.globo\.com)$/;
+  const siteDeFilme = SITES_FILMES.test(location.hostname) ||
+    (/(^|\.)amazon\.[a-z.]+$/.test(location.hostname) && location.pathname.includes("/gp/video"));
+  let ligado = true;             // automático nos sites de filmes (botão da extensão)
+  let forcado = null;            // Alt+Shift+Z no vídeo atual: true = preencher, false = não, null = padrão
+  let atual = null;              // { video, zoom } aplicado agora
 
   const telaCheia = () => document.fullscreenElement || document.webkitFullscreenElement;
 
@@ -18,52 +27,64 @@
     return videos.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0] || null;
   }
 
+  function folha() {
+    let s = document.getElementById(ESTILO_ID);
+    if (!s) {
+      s = document.createElement("style");
+      s.id = ESTILO_ID;
+      (document.head || document.documentElement).appendChild(s);
+    }
+    return s;
+  }
+
   function limpa() {
-    if (observador) { observador.disconnect(); observador = null; }
-    document.querySelectorAll(`video[${MARCA}]`).forEach((v) => {
-      v.style.removeProperty("transform");
-      v.style.removeProperty("transform-origin");
-      v.removeAttribute(MARCA);
-    });
+    if (atual) atual.video.removeAttribute(MARCA);
+    atual = null;
+    const s = document.getElementById(ESTILO_ID);
+    if (s) s.remove();
+  }
+
+  function zoomDesejado() {
+    const raiz = telaCheia();
+    if (!raiz) return null;
+    const quer = forcado !== null ? forcado : (ligado && siteDeFilme);
+    if (!quer) return null;
+    const video = videoPrincipal(raiz);
+    if (!video || !video.videoWidth || !video.videoHeight) return null;
+    // área real da tela cheia (no Wayland, window.screen pode devolver o monitor principal, não o atual)
+    const largura = raiz.clientWidth || window.innerWidth, altura = raiz.clientHeight || window.innerHeight;
+    if (!largura || !altura) return null;
+    const proporcaoTela = largura / altura, proporcaoVideo = video.videoWidth / video.videoHeight;
+    if (proporcaoTela <= proporcaoVideo * TOLERANCIA) return null;   // tela não é mais larga: vídeo inteiro
+    return { video, zoom: +(proporcaoTela / proporcaoVideo).toFixed(4) };
   }
 
   function aplica() {
-    limpa();
-    const raiz = telaCheia();
-    if (!ligado || !raiz) return;
-    const video = videoPrincipal(raiz);
-    if (!video || !video.videoWidth || !video.videoHeight) return;
-    // área real da tela cheia (no Wayland, window.screen pode devolver o monitor principal, não o atual)
-    const largura = raiz.clientWidth || window.innerWidth, altura = raiz.clientHeight || window.innerHeight;
-    if (!largura || !altura) return;
-    const proporcaoTela = largura / altura;
-    const proporcaoVideo = video.videoWidth / video.videoHeight;
-    if (proporcaoTela <= proporcaoVideo * TOLERANCIA) return;   // tela não é mais larga: vídeo inteiro
-    const zoom = proporcaoTela / proporcaoVideo;
-    video.style.setProperty("transform", `scale(${zoom.toFixed(4)})`, "important");
-    video.style.setProperty("transform-origin", "center center", "important");
-    video.setAttribute(MARCA, zoom.toFixed(3));
-    vigia(video);
-  }
-
-  // o site (ex.: YouTube) reescreve o estilo do vídeo ao redimensionar: reaplica se o zoom sumir
-  function vigia(video) {
-    if (observador) observador.disconnect();
-    observador = new MutationObserver(() => {
-      if (telaCheia() && ligado && !video.style.transform.includes("scale")) agenda();
-    });
-    observador.observe(video, { attributes: true, attributeFilter: ["style"] });
+    const alvo = zoomDesejado();
+    if (!alvo) return limpa();
+    if (atual && atual.video === alvo.video && atual.zoom === alvo.zoom) return;   // nada mudou: não toca no DOM
+    if (atual && atual.video !== alvo.video) atual.video.removeAttribute(MARCA);
+    alvo.video.setAttribute(MARCA, "");
+    folha().textContent = `video[${MARCA}] { transform: scale(${alvo.zoom}) !important; transform-origin: center center !important; }`;
+    atual = alvo;
   }
 
   // reaplica quando entra/sai da tela cheia, troca de vídeo/resolução ou muda de monitor
   let agendado = null;
   const agenda = () => { clearTimeout(agendado); agendado = setTimeout(aplica, 150); };
-  document.addEventListener("fullscreenchange", agenda);
-  document.addEventListener("webkitfullscreenchange", agenda);
+  const mudouTelaCheia = () => { if (!telaCheia()) forcado = null; agenda(); };   // saiu: volta ao padrão
+  document.addEventListener("fullscreenchange", mudouTelaCheia);
+  document.addEventListener("webkitfullscreenchange", mudouTelaCheia);
   window.addEventListener("resize", agenda);
   document.addEventListener("loadedmetadata", agenda, true);
   document.addEventListener("resize", agenda, true);   // <video> dispara "resize" ao mudar de resolução
 
   browser.storage.local.get("ligado").then(({ ligado: l = true }) => { ligado = l; agenda(); });
   browser.storage.onChanged.addListener((m) => { if ("ligado" in m) { ligado = m.ligado.newValue; agenda(); } });
+  // Alt+Shift+Z (via background): alterna o preenchimento do vídeo em tela cheia nesta página
+  browser.runtime.onMessage.addListener((msg) => {
+    if (msg !== "alternar-video" || !telaCheia()) return;
+    forcado = !atual;           // se está preenchido, desliga; se não, liga
+    aplica();
+  });
 })();

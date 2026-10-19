@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Ajuste de Vídeo à Tela",
-  "version": "1.0.1",
-  "description": "Em tela cheia, dá zoom no vídeo só quando o monitor é mais largo que o vídeo (ex.: ultrawide 21:9 com vídeo 16:9). Em telas 16:9 ou 16:10, mostra o vídeo inteiro.",
+  "version": "1.1.0",
+  "description": "Em tela cheia num monitor mais largo que o vídeo (ex.: ultrawide 21:9), preenche a largura: automático nos sites de filmes (Netflix, Prime, Disney+, Max…) e sob demanda (Alt+Shift+Z) nos outros. Telas 16:9/16:10: vídeo inteiro.",
   "browser_specific_settings": {
     "gecko": {
       "id": "ajuste-video-tela@nicolas.bordignon",
@@ -28,14 +28,14 @@
   },
   "browser_action": {
     "default_icon": "icons/icone.svg",
-    "default_title": "Ajuste de Vídeo à Tela: ligado (clique para desligar)"
+    "default_title": "Ajuste de Vídeo à Tela — automático nos sites de filmes: ligado"
   },
   "commands": {
-    "alternar": {
+    "alternar-video": {
       "suggested_key": {
         "default": "Alt+Shift+Z"
       },
-      "description": "Ligar/desligar o ajuste automático"
+      "description": "Preencher/voltar o vídeo em tela cheia na aba atual"
     }
   },
   "content_scripts": [
