@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Ajuste de Vídeo à Tela",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Em tela cheia, dá zoom no vídeo só quando o monitor é mais largo que o vídeo (ex.: ultrawide 21:9 com vídeo 16:9). Em telas 16:9 ou 16:10, mostra o vídeo inteiro.",
   "browser_specific_settings": {
     "gecko": {
