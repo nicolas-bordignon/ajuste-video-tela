@@ -4,8 +4,11 @@
 //   Automático só nos SITES DE FILMES (filmes "cinema" já têm faixas pretas embutidas, então o corte cai no
 //   preto). Nos outros sites (YouTube…), só sob demanda: Alt+Shift+Z liga/desliga no vídeo atual (também
 //   desliga num filme). Ao sair da tela cheia volta ao padrão. O botão da extensão liga/desliga o automático.
-// O zoom vai numa folha de estilo própria (com !important) sobre um atributo no <video>: o site (ex.: YouTube)
-// reescreve o style do vídeo o tempo todo, e mexer nele fazia o vídeo piscar.
+// O ajuste vai numa folha de estilo própria (com !important) sobre um atributo no <video>: o site (ex.: YouTube)
+// reescreve o style do vídeo o tempo todo, e mexer nele fazia o vídeo piscar. Dois casos:
+//   <video> do tamanho da tela cheia (Netflix e muitos players) → object-fit: cover (sem transform);
+//   <video> é uma caixa 16:9 dentro da tela (YouTube)          → scale() SOMADO ao transform do site
+//     (a Netflix centraliza o vídeo com transform; substituí-lo deslocava o vídeo para a direita e para baixo).
 // Desfaz ao sair da tela cheia. Liga/desliga pelo botão da extensão ou Alt+Shift+Z.
 (() => {
   const TOLERANCIA = 1.02;       // ignora diferenças pequenas (ex.: 16:9 × 1,79)
@@ -56,16 +59,26 @@
     if (!largura || !altura) return null;
     const proporcaoTela = largura / altura, proporcaoVideo = video.videoWidth / video.videoHeight;
     if (proporcaoTela <= proporcaoVideo * TOLERANCIA) return null;   // tela não é mais larga: vídeo inteiro
-    return { video, zoom: +(proporcaoTela / proporcaoVideo).toFixed(4) };
+    const zoom = +(proporcaoTela / proporcaoVideo).toFixed(4);
+    // clientWidth/Height são o tamanho de layout (não mudam com transform): o vídeo já ocupa a tela cheia?
+    const ocupaTudo = video.clientWidth >= largura * 0.97 && video.clientHeight >= altura * 0.97;
+    return { video, zoom, modo: ocupaTudo ? "cover" : "scale" };
   }
 
   function aplica() {
     const alvo = zoomDesejado();
     if (!alvo) return limpa();
-    if (atual && atual.video === alvo.video && atual.zoom === alvo.zoom) return;   // nada mudou: não toca no DOM
+    if (atual && atual.video === alvo.video && atual.zoom === alvo.zoom && atual.modo === alvo.modo) return;   // nada mudou
     if (atual && atual.video !== alvo.video) atual.video.removeAttribute(MARCA);
+    if (alvo.modo === "cover") {
+      folha().textContent = `video[${MARCA}] { object-fit: cover !important; }`;
+    } else {
+      // transform do site lido sem o nosso (atributo ainda ausente), para somar o zoom em vez de substituir
+      alvo.video.removeAttribute(MARCA);
+      const base = getComputedStyle(alvo.video).transform;
+      folha().textContent = `video[${MARCA}] { transform: ${base && base !== "none" ? base + " " : ""}scale(${alvo.zoom}) !important; }`;
+    }
     alvo.video.setAttribute(MARCA, "");
-    folha().textContent = `video[${MARCA}] { transform: scale(${alvo.zoom}) !important; transform-origin: center center !important; }`;
     atual = alvo;
   }
 

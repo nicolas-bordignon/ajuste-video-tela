@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Ajuste de Vídeo à Tela",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Em tela cheia num monitor mais largo que o vídeo (ex.: ultrawide 21:9), preenche a largura: automático nos sites de filmes (Netflix, Prime, Disney+, Max…) e sob demanda (Alt+Shift+Z) nos outros. Telas 16:9/16:10: vídeo inteiro.",
   "browser_specific_settings": {
     "gecko": {
